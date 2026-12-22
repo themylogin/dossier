@@ -378,14 +378,16 @@ class Downloader:
         file_path = folder / filename
         logger.info(f"Downloading {media_type} from message {message.id}: {filename}")
         # Telethon refetches an expired file reference only when it gets the message.
-        if await self.client.download_media(message, file=str(file_path)) is None:
+        # Telethon appends an extension from the mime type when the name has none.
+        saved_path = await self.client.download_media(message, file=str(file_path))
+        if saved_path is None:
             return None
         date = message.date
         if date.tzinfo is None:
             date = date.replace(tzinfo=UTC)
-        os.utime(file_path, (date.timestamp(), date.timestamp()))
-        logger.info(f"Media saved: {file_path}")
-        return media_type, str(file_path)
+        os.utime(saved_path, (date.timestamp(), date.timestamp()))
+        logger.info(f"Media saved: {saved_path}")
+        return media_type, str(saved_path)
 
     def store_version(self, message: TelegramMessage) -> None:
         if message.edit_date is None:

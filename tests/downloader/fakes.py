@@ -100,6 +100,8 @@ class FakeClient:
         if not isinstance(message.media, MessageMediaPhoto | MessageMediaDocument):
             return None
         self.downloaded.append(message.id)
+        if Path(file).suffix == "":
+            file += ".bin"
         await asyncio.to_thread(Path(file).write_bytes, b"media")
         return file
 

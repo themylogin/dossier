@@ -213,6 +213,28 @@ async def test_document_named_with_a_folder_loses_the_folder(engine: Engine, tmp
     assert media_rows(engine)[11][2] == str(tmp_path / "downloads" / "-2001" / "00" / "00" / "12" / "12" / "trip.jpg")
 
 
+async def test_document_without_a_name_keeps_the_extension_the_client_added(engine: Engine, tmp_path: Path) -> None:
+    document = Document(
+        id=12,
+        access_hash=0,
+        file_reference=b"",
+        date=None,
+        mime_type="audio/ogg",
+        size=5,
+        dc_id=2,
+        attributes=[],
+    )
+    history = photo_history(11) + [make_message(-2001, 12, media=MessageMediaDocument(document=document))]
+    downloader, client = await stored_chat(engine, tmp_path, history)
+
+    set_media(engine, downloader, True)
+    await download_queued(downloader)
+
+    voice = tmp_path / "downloads" / "-2001" / "00" / "00" / "12" / "12" / "document_12.bin"
+    assert media_rows(engine)[11] == (12, "document", str(voice))
+    assert voice.exists()
+
+
 async def test_lost_settings_notice_applies_at_the_next_check(engine: Engine, tmp_path: Path) -> None:
     downloader, client = await stored_chat(engine, tmp_path, photo_history(3))
     with Session(engine) as session, session.begin():

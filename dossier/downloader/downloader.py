@@ -371,6 +371,10 @@ class Downloader:
                     if name not in ("", ".."):
                         filename = name
                     break
+            # Telethon adds this extension itself when the name has none. A name that already
+            # matches makes a retry overwrite the file instead of writing "name (1)" next to it.
+            if Path(filename).suffix == "":
+                filename += utils.get_extension(media)
         else:
             return None
 
@@ -378,7 +382,6 @@ class Downloader:
         file_path = folder / filename
         logger.info(f"Downloading {media_type} from message {message.id}: {filename}")
         # Telethon refetches an expired file reference only when it gets the message.
-        # Telethon appends an extension from the mime type when the name has none.
         saved_path = await self.client.download_media(message, file=str(file_path))
         if saved_path is None:
             return None

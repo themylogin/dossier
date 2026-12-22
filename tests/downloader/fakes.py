@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
+from telethon import utils
 from telethon.tl.types import MessageMediaDocument, MessageMediaPhoto, Photo, User
 
 from dossier.downloader.api import DownloaderApi, DownloadStateJson
@@ -22,6 +23,7 @@ class FakeClient:
         authorized: bool = True,
         before_message: Callable[[SimpleNamespace], None] | None = None,
         before_download: Callable[[SimpleNamespace], None] | None = None,
+        after_download: Callable[[SimpleNamespace], None] | None = None,
         after_history: Callable[[int], Awaitable[None]] | None = None,
         on_connect: Callable[[], Awaitable[None]] | None = None,
         while_running: Callable[[], Awaitable[None]] | None = None,
@@ -32,6 +34,7 @@ class FakeClient:
         self.authorized = authorized
         self.before_message = before_message
         self.before_download = before_download
+        self.after_download = after_download
         self.after_history = after_history
         self.on_connect = on_connect
         self.while_running = while_running
@@ -100,10 +103,15 @@ class FakeClient:
         if not isinstance(message.media, MessageMediaPhoto | MessageMediaDocument):
             return None
         self.downloaded.append(message.id)
-        if Path(file).suffix == "":
-            file += ".bin"
-        await asyncio.to_thread(Path(file).write_bytes, b"media")
-        return file
+        path = Path(file)
+        if path.suffix == "":
+            path = path.with_suffix(utils.get_extension(message.media))
+        if path != Path(file) and await asyncio.to_thread(path.is_file):
+            path = path.with_name(f"{path.stem} (1){path.suffix}")
+        await asyncio.to_thread(path.write_bytes, b"media")
+        if self.after_download is not None:
+            self.after_download(message)
+        return str(path)
 
 
 class RecordingApi(DownloaderApi):
